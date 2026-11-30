@@ -876,3 +876,197 @@ export async function enviarConcluidaAoAtendimento(
     );
   });
 }
+
+/**
+ * O AJUSTE VOLTA PARA O FLUXO COMO UMA V2 — decisão do usuário:
+ *
+ *   "vai para quem precisa refazer, a pessoa seleciona, se o erro é de
+ *   conteúdo, de arte, ou de conteúdo e arte, e assim ele volta para o fluxo,
+ *   como uma V2 — de ambas as etapas. Se for conteúdo e arte, o conteúdo vem
+ *   primeiro, e depois a arte; se forem individuais, a pessoa corrige, e
+ *   libera para validação do atendimento, que faz a entrega"
+ *
+ * **O AJUSTE NASCE DENTRO DA ETAPA** ("nasce como filha então"). A etapa que
+ * recebeu o pedido vira o GRUPO das versões dela: perde a exigência de
+ * aprovação — o banco recusa agrupadora que exige aprovação (0022), porque
+ * quem exige é quem entrega — e o status dela passa a ser calculado pelas
+ * etapas de ajuste. As rodadas, os arquivos e as marcas da V1 continuam nela.
+ *
+ * **QUANDO A ETAPA JÁ É UMA SUB-ETAPA**, o ajuste entra no MESMO grupo, ao
+ * lado dela, e ela é encerrada. São três níveis no produto inteiro (o banco
+ * recusa o quarto e as telas não o desenham), e é assim que a V3 de um ajuste
+ * fica junto da V2: dentro da etapa original.
+ */
+export async function abrirAjuste(
+  subtaskId: string,
+  pedido: {
+    escopo: "conteudo" | "arte" | "ambos";
+    conteudoId?: string | null;
+    arteId?: string | null;
+  },
+): Promise<Resultado> {
+  return executarAcao("abrirAjuste", async () => {
+    await exigirAtendimentoNaAcao();
+
+    const querConteudo = pedido.escopo !== "arte";
+    const querArte = pedido.escopo !== "conteudo";
+    if (querConteudo && !pedido.conteudoId) {
+      return falha("Escolha quem refaz o conteúdo.");
+    }
+    if (querArte && !pedido.arteId) {
+      return falha("Escolha quem refaz a arte.");
+    }
+
+    const supabase = await criarClienteServidor();
+    const { data: linhas, error: erroDaLeitura } = await supabase
+      .from("subtasks")
+      .select(
+        "id, task_id, parent_id, titulo, status, prioridade, requer_aprovacao, tipo_aprovacao",
+      )
+      .eq("id", subtaskId)
+      .limit(1);
+    if (erroDaLeitura) return falha(erroDaLeitura.message);
+    const original = linhas?.[0];
+    if (!original) return falha("Subtarefa não encontrada.");
+
+    const viraGrupo = original.parent_id === null;
+    const grupoId = viraGrupo ? original.id : original.parent_id!;
+    const aprovacaoDoAjuste = original.tipo_aprovacao ?? "cliente";
+
+    // O nome sem o prefixo de um ajuste anterior: o ajuste do ajuste é a V3
+    // da mesma peça.
+    let base = original.titulo.replace(/^Ajuste V\d+ · [^—]+ — /, "");
+    if (!viraGrupo && base === original.titulo) {
+      base = original.titulo;
+    }
+
+    const { data: doGrupo, error: erroDoGrupo } = await supabase
+      .from("subtasks")
+      .select("titulo, ordem")
+      .eq("parent_id", grupoId);
+    if (erroDoGrupo) return falha(erroDoGrupo.message);
+
+    const versoes = (doGrupo ?? [])
+      .map((s) => s.titulo.match(/^Ajuste V(\d+) · /))
+      .filter((m): m is RegExpMatchArray => m !== null)
+      .map((m) => Number(m[1]));
+    const versao = Math.max(1, ...versoes) + 1;
+    let ordem = Math.max(0, ...(doGrupo ?? []).map((s) => s.ordem ?? 0));
+
+    // A ETAPA VIRA GRUPO: sai a exigência de aprovação ANTES da primeira
+    // filha, que é a ordem que o gatilho `subtasks_agrupadora` aceita.
+    if (viraGrupo && original.requer_aprovacao) {
+      const { data, error } = await supabase
+        .from("subtasks")
+        .update({ requer_aprovacao: false, tipo_aprovacao: null })
+        .eq("id", subtaskId)
+        .select("id");
+      if (error) return falha(error.message);
+      if (!data || data.length === 0) {
+        return falha("O banco recusou preparar a etapa para receber o ajuste.");
+      }
+    }
+
+    const desfazer = async () => {
+      if (viraGrupo && original.requer_aprovacao) {
+        await supabase
+          .from("subtasks")
+          .update({
+            requer_aprovacao: true,
+            tipo_aprovacao: original.tipo_aprovacao,
+          })
+          .eq("id", subtaskId)
+          .select("id");
+      }
+    };
+
+    const criar = async (parte: "Conteúdo" | "Arte", responsavel: string) => {
+      ordem += 1;
+      const { data, error } = await supabase
+        .from("subtasks")
+        .insert({
+          task_id: original.task_id,
+          parent_id: grupoId,
+          titulo: `Ajuste V${versao} · ${parte} — ${base}`,
+          responsavel_id: responsavel,
+          prioridade: original.prioridade,
+          requer_aprovacao: true,
+          tipo_aprovacao: aprovacaoDoAjuste,
+          ordem,
+        })
+        .select("id");
+      if (error) return { erro: error.message, id: null };
+      if (!data || data.length === 0) {
+        return { erro: "O banco recusou criar a etapa de ajuste.", id: null };
+      }
+      return { erro: null, id: data[0].id as string };
+    };
+
+    let conteudoCriado: string | null = null;
+    if (querConteudo) {
+      const r = await criar("Conteúdo", pedido.conteudoId!);
+      if (r.erro) {
+        await desfazer();
+        return falha(r.erro);
+      }
+      conteudoCriado = r.id;
+    }
+    let arteCriada: string | null = null;
+    if (querArte) {
+      const r = await criar("Arte", pedido.arteId!);
+      if (r.erro) {
+        // Com o conteúdo já criado a etapa JÁ é grupo: não se desfaz.
+        if (!conteudoCriado) await desfazer();
+        return falha(r.erro);
+      }
+      arteCriada = r.id;
+    }
+
+    const avisos: string[] = [];
+
+    // CONTEÚDO PRIMEIRO, ARTE DEPOIS: a arte espera o conteúdo.
+    if (conteudoCriado && arteCriada) {
+      const { error } = await supabase
+        .from("subtask_dependencies")
+        .insert({ subtask_id: arteCriada, depende_de_id: conteudoCriado });
+      if (error) {
+        avisos.push("a ordem entre conteúdo e arte não foi gravada");
+      }
+    }
+
+    // A SUB-ETAPA QUE RECEBEU O PEDIDO SE ENCERRA: a versão dela já foi
+    // julgada, e o que segue é a nova, ao lado. (Quando a etapa virou grupo
+    // não há o que encerrar: o status dela passa a ser o das filhas.)
+    if (!viraGrupo && original.status === "em_ajustes") {
+      const reabrir = await supabase
+        .from("subtasks")
+        .update({
+          status: "em_andamento",
+          requer_aprovacao: false,
+          tipo_aprovacao: null,
+        })
+        .eq("id", subtaskId)
+        .select("id");
+      const encerrar =
+        reabrir.error || !reabrir.data?.length
+          ? reabrir
+          : await supabase
+              .from("subtasks")
+              .update({ status: "concluida" })
+              .eq("id", subtaskId)
+              .select("id");
+      if (encerrar.error || !encerrar.data?.length) {
+        avisos.push(
+          "a versão anterior continua em ajustes — encerre-a à mão quando quiser",
+        );
+      }
+    }
+
+    revalidatePath("/painel/gestao-tasks", "layout");
+    revalidatePath("/painel/minhas-tasks");
+    return sucesso(
+      `Ajuste V${versao} aberto dentro da etapa.` +
+        (avisos.length > 0 ? ` Atenção: ${avisos.join("; ")}.` : ""),
+    );
+  });
+}
