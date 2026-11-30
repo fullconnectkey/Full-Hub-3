@@ -1214,7 +1214,22 @@ from (
     ('0163', 'o comentario se edita e ganha reacao', 'tabela',
              'comment_reactions'),
     ('0164', 'o comentario aponta para a arte', 'coluna',
-             'comments.marca_x')
+             'comments.marca_x'),
+    ('0165', 'as marcas na entrega', 'tabela',
+             'entrega_marcas'),
+    ('0166', 'a demanda dentro da campanha', 'coluna',
+             'tasks.campanha_id'),
+    ('0167', 'os tipos de entregavel da conta', 'tabela',
+             'tipos_de_entregavel'),
+    ('0169', 'a campanha do material de demanda', 'funcao',
+             'campanha_das_etapas'),
+    ('0170', 'o tipo cadastrado na peca', 'coluna',
+             'deliverables.tipo_nome'),
+    ('0171', 'a marca no video e no pdf', 'coluna',
+             'entrega_marcas.tempo')
+    -- SEM LINHA: 0168 - ela remenda o corpo de tres funcoes que ja existiam
+    -- (`validar_nova_rodada`, `pode_aprovar_subtarefa`,
+    -- `pode_aprovar_entregavel`) e nao cria objeto nenhum.
     -- SEM LINHA: 0157 - ela so apaga linhas de `campaign_templates`, e nao
     -- cria objeto nenhum; uma tabela vazia nao distingue aplicada de nunca
     -- usada.

@@ -336,3 +336,81 @@ export async function reagirAoComentario(
     return sucesso(ligar ? "Reação registrada." : "Reação retirada.");
   });
 }
+
+/** Marca um ponto sobre o arquivo de uma entrega de demanda (0165). */
+export async function marcarNaEntrega(
+  entregaId: string,
+  onde: {
+    x?: number | null;
+    y?: number | null;
+    /** O instante do vídeo, em segundos (0171). */
+    tempo?: number | null;
+    /** A página do PDF (0171). */
+    pagina?: number | null;
+  },
+  texto: string,
+): Promise<Resultado> {
+  return executarAcao("marcarNaEntrega", async () => {
+    const sessao = await exigirSessaoNaAcao();
+    if (texto.trim().length === 0) {
+      return falha("Escreva o que precisa mudar neste ponto.");
+    }
+    const x = onde.x ?? null;
+    const y = onde.y ?? null;
+    const pagina =
+      onde.pagina && Number.isInteger(onde.pagina) && onde.pagina >= 1
+        ? onde.pagina
+        : null;
+    const tempo =
+      typeof onde.tempo === "number" && onde.tempo >= 0 ? onde.tempo : null;
+    const temPonto =
+      x !== null && y !== null && x >= 0 && x <= 1 && y >= 0 && y <= 1;
+    if (!temPonto && pagina === null) {
+      return falha("Marque o ponto na arte, ou diga a página do PDF.");
+    }
+
+    const supabase = await criarClienteServidor();
+    const { data, error } = await supabase
+      .from("entrega_marcas")
+      .insert({
+        entrega_id: entregaId,
+        autor_id: sessao.usuarioId,
+        x: temPonto ? x : null,
+        y: temPonto ? y : null,
+        tempo,
+        pagina,
+        texto: texto.trim().slice(0, 1000),
+      })
+      .select("id");
+
+    if (error) return falha(error.message);
+    if (!data || data.length === 0) {
+      return falha("Não foi possível marcar neste material.");
+    }
+
+    revalidarComentarios();
+    return sucesso("Ponto marcado.");
+  });
+}
+
+/** Apagar é do autor do ponto ou da gestão — a policy decide. */
+export async function apagarMarcaDaEntrega(id: string): Promise<Resultado> {
+  return executarAcao("apagarMarcaDaEntrega", async () => {
+    await exigirSessaoNaAcao();
+
+    const supabase = await criarClienteServidor();
+    const { data, error } = await supabase
+      .from("entrega_marcas")
+      .delete()
+      .eq("id", id)
+      .select("id");
+
+    if (error) return falha(error.message);
+    if (!data || data.length === 0) {
+      return falha("Só quem marcou o ponto, ou a gestão, pode apagá-lo.");
+    }
+
+    revalidarComentarios();
+    return sucesso("Ponto apagado.");
+  });
+}

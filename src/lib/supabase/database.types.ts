@@ -2794,6 +2794,7 @@ export interface Database {
            * escrever.
            */
           campanha_pedida: boolean;
+          campanha_id: string | null;
           arquivada_em: string | null;
           created_at: string;
           updated_at: string;
@@ -2819,6 +2820,7 @@ export interface Database {
           link_entrega?: string | null;
           request_id?: string | null;
           campanha_pedida?: boolean;
+          campanha_id?: string | null;
           criado_por: string;
         };
         Update: {
@@ -2865,6 +2867,7 @@ export interface Database {
            * descobre isso depois de escrever o título.
            */
           campanha_pedida?: boolean;
+          campanha_id?: string | null;
         };
         Relationships: [];
       };
@@ -4039,6 +4042,7 @@ export interface Database {
           responsavel_id: string | null;
           enviado_em: string | null;
           visivel_no_portal: boolean;
+          tipo_nome: string | null;
           created_at: string;
         };
         Insert: {
@@ -4070,6 +4074,7 @@ export interface Database {
           responsavel_id?: string | null;
           subtask_id?: string | null;
           visivel_no_portal?: boolean;
+          tipo_nome?: string | null;
         };
         Relationships: [];
       };
@@ -4295,6 +4300,53 @@ export interface Database {
           emoji: string;
         };
         Update: Record<string, never>;
+        Relationships: [];
+      };
+      entrega_marcas: {
+        Row: {
+          id: string;
+          entrega_id: string;
+          autor_id: string;
+          x: number | null;
+          y: number | null;
+          tempo: number | null;
+          pagina: number | null;
+          texto: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          entrega_id: string;
+          autor_id: string;
+          x?: number | null;
+          y?: number | null;
+          tempo?: number | null;
+          pagina?: number | null;
+          texto: string;
+        };
+        Update: Record<string, never>;
+        Relationships: [];
+      };
+      tipos_de_entregavel: {
+        Row: {
+          id: string;
+          client_id: string | null;
+          nome: string;
+          ativo: boolean;
+          criado_por: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          client_id?: string | null;
+          nome: string;
+          ativo?: boolean;
+          criado_por?: string | null;
+        };
+        Update: {
+          nome?: string;
+          ativo?: boolean;
+        };
         Relationships: [];
       };
       sugestoes: {
@@ -4740,6 +4792,26 @@ export interface Database {
        * rastro alheio de proposito, e a aba Usuarios precisa da DATA sem
        * precisar da lista.
        */
+      etapas_da_campanha_para_o_cliente: {
+        Args: { p_campanha: string };
+        Returns: {
+          id: string;
+          parent_id: string | null;
+          nome: string;
+          status: ContentStatus;
+          prazo: string | null;
+          ordem: number;
+          enviado: boolean;
+        }[];
+      };
+      campanha_das_etapas: {
+        Args: { p_ids: string[] };
+        Returns: {
+          subtask_id: string;
+          campanha_id: string;
+          campanha: string;
+        }[];
+      };
       posts_em_producao_do_portal: {
         Args: { p_mes: string; p_cliente?: string };
         Returns: {
@@ -4760,6 +4832,7 @@ export interface Database {
           concluida: boolean;
           esperando: boolean;
           etapas: Json;
+          campanha_id: string | null;
         }[];
       };
       usuarios_do_meu_cliente: {

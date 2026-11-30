@@ -19,6 +19,7 @@ import { toast } from "sonner";
 
 import { DateBadge } from "@/components/shared/date-badge";
 import { EmptyState } from "@/components/shared/empty-state";
+import { ArteComMarcas } from "@/components/shared/arte-com-marcas";
 import { ImagemAssinada } from "@/components/shared/imagem-assinada";
 import { BotaoDeDecisao } from "@/components/shared/botao-de-decisao";
 import { Badge } from "@/components/ui/badge";
@@ -284,7 +285,10 @@ function CartaoPendente({
       </p>
 
       {item.entregas.length > 0 ? (
-        <PreviaDosArquivos entregas={item.entregas} />
+        <PreviaDosArquivos
+          entregas={item.entregas}
+          podeMarcar={!somenteLeitura}
+        />
       ) : item.caminho ? null : (
         /* "SEM ARQUIVO ANEXADO" SÓ VALE PARA O MATERIAL DE DEMANDA, que
            entrega por `subtask_entregas` e às vezes não entrega nada. Para o
@@ -420,14 +424,26 @@ function nomeDaEntrega(entrega: Entrega): string {
   return entrega.nome ?? "Material";
 }
 
-function familiaDaEntrega(entrega: Entrega): "imagem" | "pdf" | "outro" {
+const EH_VIDEO = /\.(mp4|webm|mov|m4v)(\?|$)/i;
+
+function familiaDaEntrega(
+  entrega: Entrega,
+): "imagem" | "pdf" | "video" | "outro" {
   const alvo = `${entrega.nome ?? ""} ${entrega.url}`;
   if (EH_IMAGEM.test(alvo)) return "imagem";
   if (EH_PDF.test(alvo)) return "pdf";
+  if (EH_VIDEO.test(alvo)) return "video";
   return "outro";
 }
 
-function PreviaDosArquivos({ entregas }: { entregas: Entrega[] }) {
+function PreviaDosArquivos({
+  entregas,
+  podeMarcar = false,
+}: {
+  entregas: Entrega[];
+  /** O cliente marca pontos na arte enquanto o material espera a decisão. */
+  podeMarcar?: boolean;
+}) {
   const visiveis = entregas.filter((e) => e.assinado !== null);
   const [indice, setIndice] = useState(0);
   const [ampliada, setAmpliada] = useState(false);
@@ -443,26 +459,50 @@ function PreviaDosArquivos({ entregas }: { entregas: Entrega[] }) {
           /* A IMAGEM NO TAMANHO DELA, dentro de um palco. Ela nunca é
              esticada (um ícone de 96px continua com 96px) e só encolhe quando
              é maior que o cartão; o clique abre o tamanho original. */
-          <button
-            type="button"
-            onClick={() => setAmpliada(true)}
-            aria-label={`Ampliar ${nomeDaEntrega(atual)}`}
-            className="flex min-h-56 w-full cursor-zoom-in items-center justify-center p-5"
-          >
-            <ImagemAssinada
-              emFluxo
-              src={atual.assinado}
-              alt={nomeDaEntrega(atual)}
-              className="max-h-[420px] max-w-full rounded-md"
-            />
-          </button>
-        ) : familia === "pdf" ? (
-          <iframe
+          <ArteComMarcas
             key={atual.id}
-            src={`${atual.assinado}#view=FitH`}
-            title={nomeDaEntrega(atual)}
-            className="bg-card h-56 w-full"
+            entregaId={atual.id}
+            src={atual.assinado}
+            alt={nomeDaEntrega(atual)}
+            marcas={atual.marcas ?? []}
+            podeMarcar={podeMarcar}
+            aoAmpliar={() => setAmpliada(true)}
+            className="max-h-[420px]"
           />
+        ) : familia === "video" ? (
+          /* O VÍDEO COM AS MARCAS (0171): o ponto guarda o instante. */
+          <ArteComMarcas
+            key={atual.id}
+            familia="video"
+            entregaId={atual.id}
+            src={atual.assinado}
+            alt={nomeDaEntrega(atual)}
+            marcas={atual.marcas ?? []}
+            podeMarcar={podeMarcar}
+            className="max-h-[420px]"
+          />
+        ) : familia === "pdf" ? (
+          <>
+            <iframe
+              key={atual.id}
+              src={`${atual.assinado}#view=FitH`}
+              title={nomeDaEntrega(atual)}
+              className="bg-card h-56 w-full"
+            />
+            {/* NO PDF A MARCA É A PÁGINA (0171): a moldura não entrega o
+                clique, então não há ponto para guardar. */}
+            <div className="bg-card pt-3">
+              <ArteComMarcas
+                key={`marcas-${atual.id}`}
+                familia="pdf"
+                entregaId={atual.id}
+                src={atual.assinado}
+                alt={nomeDaEntrega(atual)}
+                marcas={atual.marcas ?? []}
+                podeMarcar={podeMarcar}
+              />
+            </div>
+          </>
         ) : (
           <div className="flex h-56 flex-col items-center justify-center gap-3 p-6 text-center">
             <FileText aria-hidden className="text-text-muted size-10" />

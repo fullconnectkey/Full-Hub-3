@@ -507,3 +507,58 @@ export async function composicaoDaCampanha(
   // a imagem provaria que o painel aparece e não que ele sabe faltar.
   return campanhaId === "camp-wave" ? COMPOSICAO_DA_WAVE : [];
 }
+
+/* A demanda dentro da campanha (0166). */
+export type DemandaLigada = { id: string; titulo: string; status: string };
+
+export async function campanhasDaConta(
+  clienteId: string,
+): Promise<{ id: string; nome: string }[]> {
+  void clienteId;
+  return [{ id: "ca000000-0000-0000-0000-000000000001", nome: "Verão Mais Saudável" }];
+}
+
+export async function demandasLigadas(
+  campanhaId: string,
+): Promise<DemandaLigada[]> {
+  void campanhaId;
+  return [];
+}
+
+export async function demandasParaLigar(
+  clienteId: string,
+): Promise<{ id: string; titulo: string }[]> {
+  void clienteId;
+  return [];
+}
+
+export type EtapaDaCampanhaNoPortal = {
+  id: string;
+  paiId: string | null;
+  nome: string;
+  status: string;
+  prazo: string | null;
+  enviado: boolean;
+};
+
+export async function andamentoDaCampanhaNoPortal(
+  campanhaId: string,
+): Promise<EtapaDaCampanhaNoPortal[]> {
+  void campanhaId;
+  return [];
+}
+
+export type TipoDeEntregavel = {
+  id: string;
+  clienteId: string | null;
+  cliente: string | null;
+  nome: string;
+  ativo: boolean;
+};
+
+export async function tiposDeEntregavel(): Promise<TipoDeEntregavel[]> {
+  return [
+    { id: "7e000000-0000-0000-0000-000000000001", clienteId: null, cliente: null, nome: "Wobbler", ativo: true },
+    { id: "7e000000-0000-0000-0000-000000000002", clienteId: "c1000000-0000-0000-0000-000000000001", cliente: "Mundo Verde", nome: "Faixa de gôndola", ativo: true },
+  ];
+}

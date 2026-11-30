@@ -12,6 +12,8 @@ import "server-only";
 // escondeu.
 import { arquivosDasPecas, urlsDosArquivos } from "@/lib/dados/campanhas";
 import { assinarArquivos } from "@/lib/dados/conteudo";
+import { ouFalha } from "@/lib/dados/consulta";
+import { criarClienteServidor } from "@/lib/supabase/server";
 import { entregasDasEtapas, itensDoPortal } from "@/lib/dados/portal";
 import { vertenteDosMateriais } from "@/lib/dados/vertentes";
 import type { ArquivoDaBiblioteca } from "@/lib/dominio/biblioteca";
@@ -94,6 +96,15 @@ export async function arquivosDaBiblioteca(
   // esta a única que assinava, e por isso era a única em que a arte aparecia.
   // Repetir a assinatura aqui seria um no-op (o endereço já pronto não entra
   // no lote) e a segunda verdade sobre quem assina o quê.
+  const supabase = await criarClienteServidor();
+  const ligadas = idsDeSubtarefas.length
+    ? ouFalha(
+        "a campanha de cada material",
+        await supabase.rpc("campanha_das_etapas", { p_ids: idsDeSubtarefas }),
+      )
+    : [];
+  const campanhaDaEtapa = new Map(ligadas.map((l) => [l.subtask_id, l.campanha]));
+
   const [dosArquivos, dasEntregas] = await Promise.all([
     urlsDosArquivos(pecas.map((p) => p.arte_url)),
     // `task-arquivos`, que é o bucket da demanda: o arquivo entregue segue a
@@ -117,7 +128,36 @@ export async function arquivosDaBiblioteca(
     return mapa[caminho] ?? null;
   };
 
-  return aprovados.map((item): ArquivoDaBiblioteca => {
+  /* UMA ENTREGA DE DEMANDA COM QUATRO ARQUIVOS SÃO QUATRO MATERIAIS. Relato
+     do usuário: "aqui só aparece 1 arquivo, sendo que eram 4". O cartão saía
+     um por ETAPA e levava só o primeiro arquivo dela; os outros três não
+     tinham por onde ser baixados. Agora cada arquivo é um cartão, com o nome
+     dele, e a etapa vira o contexto. */
+  const umPorArquivo = (
+    base: ArquivoDaBiblioteca,
+    item: (typeof aprovados)[number],
+  ): ArquivoDaBiblioteca[] => {
+    const daEtapa = entregas.filter((e) => e.subtask_id === item.conteudoId);
+    if (daEtapa.length <= 1) return [base];
+    return daEtapa.map((entrega, i): ArquivoDaBiblioteca => {
+      const href = endereco(entrega.url, dasEntregas);
+      const nome = entrega.nome ?? `${item.titulo} ${i + 1}`;
+      return {
+        ...base,
+        id: `${base.id}-${i}`,
+        titulo: nome,
+        contexto: [item.titulo, item.demanda].filter(Boolean).join(" · "),
+        miniatura:
+          href &&
+          /\.(png|jpe?g|webp|gif|avif)$/i.test(entrega.nome ?? entrega.url)
+            ? href
+            : null,
+        arquivo: href ? { href, nome } : null,
+      };
+    });
+  };
+
+  return aprovados.flatMap((item): ArquivoDaBiblioteca[] => {
     const peca =
       item.tipo === "deliverable" ? porEntregavel.get(item.conteudoId) : null;
     const entrega =
@@ -141,7 +181,7 @@ export async function arquivosDaBiblioteca(
 
     const id = `${item.tipo}-${item.conteudoId}`;
 
-    return {
+    const material: ArquivoDaBiblioteca = {
       id,
       clienteId: item.clienteId,
       // A MESMA CHAVE dos dois lados, e é ela que dispensa um segundo mapa.
@@ -160,5 +200,23 @@ export async function arquivosDaBiblioteca(
       caminho: item.caminho ? `${base}${item.caminho}` : null,
       arquivo,
     };
+    if (item.tipo !== "subtask") return [material];
+
+    // O MATERIAL DE UMA DEMANDA LIGADA A UMA CAMPANHA É DA CAMPANHA (0169): a
+    // frente muda — então o filtro "Campanhas" o traz — e o nome dela entra
+    // no contexto, que é onde a busca procura.
+    const campanha = campanhaDaEtapa.get(item.conteudoId);
+    const daCampanha: ArquivoDaBiblioteca = campanha
+      ? {
+          ...material,
+          frente: "campanha",
+          contexto: [campanha, material.contexto].filter(Boolean).join(" · "),
+        }
+      : material;
+    return umPorArquivo(daCampanha, item).map((arquivo) =>
+      campanha && !(arquivo.contexto ?? "").startsWith(campanha)
+        ? { ...arquivo, contexto: `${campanha} · ${arquivo.contexto ?? ""}` }
+        : arquivo,
+    );
   });
 }

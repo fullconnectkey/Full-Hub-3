@@ -21871,3 +21871,15 @@ scripts/                      Verificação de conexão e geradores de protótip
 - **0163 — Comentário editável e com reação.** `comments.editado_em`, policy de UPDATE só do autor + gatilho que só deixa mudar o texto; `comment_reactions` (cinco emojis). Apagar já era autor ou gestão (`comments_delete`) e ganhou tela. Tudo na thread do portal.
 
 - **0164 — Comentário com ponto na arte e trecho grifado.** `comments.marca_x/marca_y` (proporção 0–1), `marca_card`, `marca_ref`, `trecho`. No portal: "Marcar na arte" no visualizador, "Comentar este trecho" ao selecionar o texto; o estado passa pelo contexto `CardSelecionado`. Pinos numerados pela ordem dos comentários.
+
+- **0165 — Marcas na entrega de demanda.** `entrega_marcas` (ponto 0–1 + texto, preso ao arquivo); quem vê o arquivo vê as marcas. Componente `ArteComMarcas`: o cliente marca na fila de aprovações, a equipe lê em Arquivos da entrega. `comments` não serve aqui: só conhece post e deliverable.
+
+- **0166 — Demanda dentro da campanha.** `tasks.campanha_id` (gatilho exige mesma conta) liga uma demanda já existente a uma campanha, sem virar peça; não é `campaigns.task_id`. Campo "Campanha" na demanda, painel "Demandas ligadas" na campanha, "Outros trabalhos desta campanha" no portal; `demandas_do_portal()` devolve `campanha_id`.
+
+- **0167 — Catálogo de tipos de entregável.** `tipos_de_entregavel` (por conta, ou geral com `client_id` nulo; nome único por conta; `ativo`). Página `/painel/aprovacoes/tipos`, aberta pelo botão na tela de Campanhas. O enum `deliverable_tipo` continua agrupando a árvore e a composição; o catálogo AINDA NÃO alimenta o seletor de tipo da nova campanha.
+
+- **0168 — Atendimento aprova por dentro e envia ao cliente.** `validar_nova_rodada` (subtask e deliverable) e `pode_aprovar_subtarefa`/`pode_aprovar_entregavel` trocam `is_gestor()` por `is_atendimento()`, remendados pelo catálogo. A tela tinha sido aberta antes do banco: o botão aparecia e o clique era recusado. Em Minhas Tasks a resposta desce pelo contexto `QuemEnviaAoCliente`. Post não mudou.
+
+- **0169/0170.** 0169: `campanha_das_etapas()` diz à Biblioteca de qual campanha é o material de uma demanda ligada (vira frente "campanha" e ganha o nome no contexto). 0170: `deliverables.tipo_nome` guarda o tipo escolhido no catálogo; o enum continua agrupando (tipo cadastrado = balde "outro"). O seletor da nova campanha lista os tipos da conta e os gerais, com prefixo `cat:` no estado da tela.
+
+- **0171 — Marca em vídeo e PDF.** `entrega_marcas.tempo` (segundos) e `pagina`; `x`/`y` passam a aceitar nulo. Vídeo: ponto + instante, e a marca leva ao quadro. PDF: só a página — a moldura do navegador não entrega o clique, e o projeto não tem renderizador de PDF (só `pdf-lib`, que escreve).

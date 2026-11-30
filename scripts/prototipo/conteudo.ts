@@ -323,3 +323,22 @@ export function enderecoDaArte(
   if (!caminho) return null;
   return assinadas[caminho] ?? caminho;
 }
+
+/* As marcas na entrega (0165): o prototipo nao tem ponto marcado. */
+export type MarcaNaEntrega = {
+  id: string;
+  x: number | null;
+  y: number | null;
+  tempo?: number | null;
+  pagina?: number | null;
+  texto: string;
+  autor: string;
+  minha: boolean;
+};
+
+export async function marcasDasEntregas(
+  entregaIds: string[],
+): Promise<Map<string, MarcaNaEntrega[]>> {
+  void entregaIds;
+  return new Map();
+}

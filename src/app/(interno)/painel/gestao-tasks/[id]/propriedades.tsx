@@ -14,6 +14,7 @@ import {
   FolderOpen,
   FolderPlus,
   Layers,
+  Megaphone,
   Loader2,
   Users,
   Workflow,
@@ -25,6 +26,7 @@ import { UserAvatarGroup } from "@/components/shared/user-avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import {
   Select,
   SelectContent,
@@ -92,6 +94,7 @@ export function PropriedadesDaTask({
   clientes,
   tipos,
   vertentes,
+  campanhas = [],
   podeEditar,
   driveLigado,
 }: {
@@ -114,6 +117,8 @@ export function PropriedadesDaTask({
    * demanda já aponta mesmo depois de a conta tirá-la do ar.
    */
   vertentes: Vertente[];
+  /** As campanhas da conta, para ligar a demanda a uma delas (0166). */
+  campanhas?: { id: string; nome: string }[];
   podeEditar: boolean;
   /**
    * A integração com o Drive está configurada?
@@ -353,6 +358,61 @@ export function PropriedadesDaTask({
             ) : (
               <p className="text-sm">
                 {vertentes.find((v) => v.id === task.vertente_id)?.nome ?? "—"}
+              </p>
+            )}
+          </Campo>
+        ) : null}
+
+        {/* "ISTO É UMA CAMPANHA" (0153). O banco estava pronto e a tela não
+            existia: marcar faz a campanha nascer desta demanda — na hora, se
+            ela já está publicada; na publicação, se ainda é rascunho — e cada
+            etapa vira uma peça que o cliente acompanha no portal. Depois de
+            marcada não se desmarca aqui: a campanha já existe. */}
+        {task.campanha_id === null ? (
+          <Campo icone={Megaphone} rotulo="Tipo de trabalho">
+            <label className="flex items-center gap-2.5 text-sm">
+              <Switch
+                checked={task.campanha_pedida}
+                disabled={!podeEditar || task.campanha_pedida}
+                onCheckedChange={(ligado) =>
+                  ligado && salvar({ campanha_pedida: true })
+                }
+              />
+              {task.campanha_pedida
+                ? "Esta demanda é uma campanha"
+                : "Isto é uma campanha"}
+            </label>
+          </Campo>
+        ) : null}
+
+        {/* A CAMPANHA DA DEMANDA (0166). Pedido do usuário: uma demanda aberta
+            fora da campanha precisa poder entrar nela depois. O campo só
+            existe quando a conta TEM campanha — sem nenhuma, ele perguntaria
+            sobre uma lista vazia. */}
+        {campanhas.length > 0 ? (
+          <Campo icone={Megaphone} rotulo="Campanha">
+            {podeEditar ? (
+              <Select
+                value={task.campanha_id ?? SEM_VALOR}
+                onValueChange={(valor) =>
+                  salvar({ campanha_id: valor === SEM_VALOR ? null : valor })
+                }
+              >
+                <SelectTrigger aria-label="Campanha da demanda" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={SEM_VALOR}>Fora de campanha</SelectItem>
+                  {campanhas.map((campanha) => (
+                    <SelectItem key={campanha.id} value={campanha.id}>
+                      {campanha.nome}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <p className="text-sm">
+                {campanhas.find((c) => c.id === task.campanha_id)?.nome ?? "—"}
               </p>
             )}
           </Campo>

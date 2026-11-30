@@ -50,7 +50,7 @@ import type { EstruturaDeTemplate } from "@/lib/supabase/database.types";
 const COLUNAS_DA_CAMPANHA = "id, client_id, nome, descricao, data_inicio, data_fim, status, capa_url, task_id";
 
 // prettier-ignore
-const COLUNAS_DO_ENTREGAVEL = "id, campaign_id, parent_id, nome, descricao, ordem, status, prazo, arte_url, thumbnail_url, arquivo_nome, versao_atual, enviado_em, visivel_no_portal";
+const COLUNAS_DO_ENTREGAVEL = "id, campaign_id, parent_id, nome, descricao, ordem, status, prazo, arte_url, thumbnail_url, arquivo_nome, versao_atual, enviado_em, visivel_no_portal, tipo_nome";
 
 type LinhaDeCampanha = {
   id: string;
@@ -74,6 +74,7 @@ type LinhaDeEntregavel = {
   status: EntregavelDoPortal["status"];
   prazo: string | null;
   visivel_no_portal?: boolean;
+  tipo_nome?: string | null;
   arte_url: string | null;
   thumbnail_url: string | null;
   arquivo_nome: string | null;
@@ -149,6 +150,7 @@ function montarEntregavel(
     versaoAtual: linha.versao_atual,
     enviadoEm: linha.enviado_em,
     visivelNoPortal: linha.visivel_no_portal ?? true,
+    tipoNome: linha.tipo_nome ?? null,
     rodadaPendenteId: rodada?.status === "pendente" ? rodada.id : null,
     decididoPor: rodada?.decidido_por
       ? (nomes.get(rodada.decidido_por) ?? null)
@@ -729,5 +731,145 @@ export async function composicaoDaCampanha(
     emAjustes: linha.em_ajustes,
     formato: plano.get(linha.tipo)?.formato ?? null,
     dimensoes: plano.get(linha.tipo)?.dimensoes ?? null,
+  }));
+}
+
+/** As campanhas de uma conta, para o seletor "Campanha" da demanda (0166). */
+export async function campanhasDaConta(
+  clienteId: string,
+): Promise<{ id: string; nome: string }[]> {
+  if (!clienteId) return [];
+  const supabase = await criarClienteServidor();
+  return ouFalha(
+    "as campanhas da conta",
+    await supabase
+      .from("campaigns")
+      .select("id, nome")
+      .eq("client_id", clienteId)
+      .order("created_at", { ascending: false }),
+  );
+}
+
+export type DemandaLigada = { id: string; titulo: string; status: string };
+
+/**
+ * As demandas que foram ligadas a esta campanha (0166) — as que nasceram fora
+ * dela. A demanda da própria campanha não entra: ela é `campaigns.task_id`.
+ */
+export async function demandasLigadas(
+  campanhaId: string,
+): Promise<DemandaLigada[]> {
+  const supabase = await criarClienteServidor();
+  return ouFalha(
+    "as demandas ligadas à campanha",
+    await supabase
+      .from("tasks")
+      .select("id, titulo, status")
+      .eq("campanha_id", campanhaId)
+      .order("created_at"),
+  );
+}
+
+/**
+ * As demandas da conta que ainda podem ser ligadas a uma campanha: publicadas,
+ * fora de qualquer campanha, e que não são a demanda de nenhuma delas.
+ */
+export async function demandasParaLigar(
+  clienteId: string,
+): Promise<{ id: string; titulo: string }[]> {
+  if (!clienteId) return [];
+  const supabase = await criarClienteServidor();
+  const [tasks, campanhas] = await Promise.all([
+    supabase
+      .from("tasks")
+      .select("id, titulo")
+      .eq("client_id", clienteId)
+      .is("campanha_id", null)
+      .is("social_do_mes", null)
+      .is("arquivada_em", null)
+      .not("publicada_em", "is", null)
+      .order("created_at", { ascending: false })
+      .limit(100),
+    supabase.from("campaigns").select("task_id").eq("client_id", clienteId),
+  ]);
+  const daCampanha = new Set(
+    ouFalha("as campanhas da conta", campanhas).map((c) => c.task_id),
+  );
+  return ouFalha("as demandas da conta", tasks).filter(
+    (t) => !daCampanha.has(t.id),
+  );
+}
+
+export type EtapaDaCampanhaNoPortal = {
+  id: string;
+  paiId: string | null;
+  nome: string;
+  status: string;
+  prazo: string | null;
+  enviado: boolean;
+};
+
+/**
+ * TODAS as etapas da campanha, inclusive as que ainda não foram enviadas
+ * (0153): nome, status e prazo — nunca arte nem arquivo. É o que deixa o
+ * cliente acompanhar a evolução de cada etapa.
+ */
+export async function andamentoDaCampanhaNoPortal(
+  campanhaId: string,
+): Promise<EtapaDaCampanhaNoPortal[]> {
+  const supabase = await criarClienteServidor();
+  const linhas = ouFalha(
+    "as etapas da campanha",
+    await supabase.rpc("etapas_da_campanha_para_o_cliente", {
+      p_campanha: campanhaId,
+    }),
+  );
+  return [...linhas]
+    .sort((a, b) => a.ordem - b.ordem)
+    .map((l) => ({
+      id: l.id,
+      paiId: l.parent_id,
+      nome: l.nome,
+      status: l.status,
+      prazo: l.prazo,
+      enviado: l.enviado,
+    }));
+}
+
+export type TipoDeEntregavel = {
+  id: string;
+  clienteId: string | null;
+  cliente: string | null;
+  nome: string;
+  ativo: boolean;
+};
+
+/** O catálogo de tipos de entregável que a agência cadastra (0167). */
+export async function tiposDeEntregavel(): Promise<TipoDeEntregavel[]> {
+  const supabase = await criarClienteServidor();
+  const linhas = ouFalha(
+    "os tipos de entregável",
+    await supabase
+      .from("tipos_de_entregavel")
+      .select("id, client_id, nome, ativo")
+      .order("nome"),
+  );
+  const ids = [
+    ...new Set(linhas.map((l) => l.client_id).filter((v): v is string => !!v)),
+  ];
+  const contas =
+    ids.length === 0
+      ? []
+      : ouFalha(
+          "as contas dos tipos",
+          await supabase.from("clients").select("id, nome_empresa").in("id", ids),
+        );
+  const nomes = new Map(contas.map((c) => [c.id, c.nome_empresa]));
+  return linhas.map((l) => ({
+    id: l.id,
+    clienteId: l.client_id,
+    cliente: l.client_id ? (nomes.get(l.client_id) ?? null) : null,
+    nome: l.nome,
+    ativo: l.ativo,
   }));
 }
