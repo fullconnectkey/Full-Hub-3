@@ -1228,7 +1228,11 @@ from (
     ('0171', 'a marca no video e no pdf', 'coluna',
              'entrega_marcas.tempo'),
     ('0172', 'o ajuste volta sozinho como v2', 'funcao',
-             'abrir_ajuste_da_rodada')
+             'abrir_ajuste_da_rodada'),
+    ('0173', 'o ajuste do post volta para a fase certa', 'funcao',
+             'fase_do_ajuste_do_post')
+    -- SEM LINHA: 0174 - ela remenda o corpo de `subtasks_agrupadora` e de
+    -- `abrir_ajuste_da_rodada`, que ja existiam, e nao cria objeto nenhum.
     -- SEM LINHA: 0168 - ela remenda o corpo de tres funcoes que ja existiam
     -- (`validar_nova_rodada`, `pode_aprovar_subtarefa`,
     -- `pode_aprovar_entregavel`) e nao cria objeto nenhum.
