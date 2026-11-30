@@ -2,17 +2,31 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowDown, ArrowUp, Eye, Pencil, Plus, Trash2 } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Eye,
+  History,
+  Pencil,
+  Plus,
+  Trash2,
+} from "lucide-react";
 
 import { EnviarArquivos } from "@/components/shared/enviar-arquivos";
 import { ImagemAssinada } from "@/components/shared/imagem-assinada";
 import { LeituraDoRelatorio } from "@/components/shared/leitura-do-relatorio";
+import {
+  LogoDaRede,
+  NOME_DA_REDE,
+  REDES,
+} from "@/components/shared/logo-da-rede";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { chamarEMostrar } from "@/lib/acoes/cliente";
+import { chamarAcao, chamarEMostrar } from "@/lib/acoes/cliente";
 import type { RelatorioAberto } from "@/lib/dados/relatorios";
+import { cn } from "@/lib/utils";
 import {
   TIPOS_DE_BLOCO,
   blocoNovo,
@@ -20,7 +34,12 @@ import {
   type BlocoDoRelatorio,
 } from "@/lib/dominio/relatorios";
 
-import { apagarRelatorio, publicarRelatorio, salvarRelatorio } from "../acoes";
+import {
+  apagarRelatorio,
+  publicarRelatorio,
+  salvarRelatorio,
+  valoresDoPeriodoAnterior,
+} from "../acoes";
 
 const BUCKET = "posts-artes";
 
@@ -57,6 +76,43 @@ export function EditorDoRelatorio({
       const copia = [...atuais];
       [copia[i], copia[destino]] = [copia[destino], copia[i]];
       return copia;
+    });
+
+  /* OS NÚMEROS DO PERÍODO ANTERIOR ENTRAM SOZINHOS. Casa pelo NOME da métrica
+     (sem acento nem maiúscula); a métrica que existia no relatório anterior e
+     não está neste é acrescentada, com o "este período" em branco. O que a
+     pessoa já digitou em "este período" não é tocado. */
+  const puxarDoAnterior = (indiceDoBloco: number, calado = false) =>
+    iniciar(async () => {
+      const r = calado
+        ? await chamarAcao(() => valoresDoPeriodoAnterior(relatorio.id))
+        : await chamarEMostrar(() => valoresDoPeriodoAnterior(relatorio.id));
+      if (!r.ok || !r.dados) return;
+      const anteriores = r.dados.linhas;
+      const chave = (t: string) =>
+        t
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .trim()
+          .toLowerCase();
+      setBlocos((atuais) =>
+        atuais.map((b, j) => {
+          if (j !== indiceDoBloco || b.tipo !== "crescimento") return b;
+          const usados = new Set<string>();
+          const linhas = b.linhas.map((l) => {
+            const achado = anteriores.find(
+              (a) => chave(a.metrica) === chave(l.metrica),
+            );
+            if (!achado) return l;
+            usados.add(chave(achado.metrica));
+            return { ...l, anterior: achado.valor };
+          });
+          const novas = anteriores
+            .filter((a) => !usados.has(chave(a.metrica)))
+            .map((a) => ({ metrica: a.metrica, anterior: a.valor, atual: 0 }));
+          return { ...b, linhas: [...linhas, ...novas] };
+        }),
+      );
     });
 
   const dados = () => ({
@@ -246,6 +302,15 @@ export function EditorDoRelatorio({
                       </div>
                     );
                   })}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={pendente}
+                    onClick={() => puxarDoAnterior(i)}
+                  >
+                    <History className="size-4" /> Puxar do período anterior
+                  </Button>
                   <Mais rotulo="Outra métrica" aoClicar={() => trocar(i, { ...bloco, linhas: [...bloco.linhas, { metrica: "", anterior: 0, atual: 0 }] })} />
                 </>
               ) : null}
@@ -265,6 +330,33 @@ export function EditorDoRelatorio({
                       trocar(i, { ...bloco, itens: bloco.itens.map((x, k) => (k === j ? { ...x, ...p } : x)) });
                     return (
                       <div key={j} className="bg-muted space-y-3 rounded-lg p-3">
+                        {/* EM QUAL REDE ESTE CONTEÚDO SAIU: um clique no logo. Clicar
+                            de novo no escolhido tira a escolha. */}
+                        <div
+                          role="group"
+                          aria-label="Rede social deste conteúdo"
+                          className="flex flex-wrap gap-1.5"
+                        >
+                          {REDES.map((rede) => (
+                            <button
+                              key={rede}
+                              type="button"
+                              aria-pressed={post.rede === rede}
+                              title={NOME_DA_REDE[rede]}
+                              onClick={() =>
+                                muda({ rede: post.rede === rede ? null : rede })
+                              }
+                              className={cn(
+                                "flex size-9 items-center justify-center rounded-lg border",
+                                post.rede === rede
+                                  ? "bg-action text-action-foreground border-action"
+                                  : "bg-card text-text-secondary border-input hover:bg-muted",
+                              )}
+                            >
+                              <LogoDaRede rede={rede} />
+                            </button>
+                          ))}
+                        </div>
                         <div className="grid gap-3 sm:grid-cols-[1fr_200px_auto]">
                           <Input placeholder="Nome do conteúdo" aria-label="Nome do conteúdo" value={post.nome} onChange={(e) => muda({ nome: e.target.value })} />
                           <Input placeholder="12 de outubro" aria-label="Publicado em" value={post.publicadoEm} onChange={(e) => muda({ publicadoEm: e.target.value })} />
@@ -320,7 +412,12 @@ export function EditorDoRelatorio({
             <p className="mb-3 text-sm font-medium">Acrescentar um bloco</p>
             <div className="flex flex-wrap gap-2">
               {TIPOS_DE_BLOCO.map((t) => (
-                <Button key={t.tipo} type="button" variant="outline" title={t.descricao} onClick={() => setBlocos((a) => [...a, blocoNovo(t.tipo)])}>
+                <Button key={t.tipo} type="button" variant="outline" title={t.descricao} onClick={() => {
+                    const posicao = blocos.length;
+                    setBlocos((a) => [...a, blocoNovo(t.tipo)]);
+                    // O bloco de crescimento já chega com o período anterior.
+                    if (t.tipo === "crescimento") puxarDoAnterior(posicao, true);
+                  }}>
                   <Plus className="size-4" /> {t.rotulo}
                 </Button>
               ))}
