@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 
-import { ehKV } from "@/lib/dominio/campanhas";
+import { ehKV,
+  visiveisNoPortal,
+} from "@/lib/dominio/campanhas";
 import {
   DetalheDoConteudo,
   dataLonga,
@@ -13,6 +15,7 @@ import {
   obterEntregavel,
   urlsDosArquivos,
   versoesDoEntregavel,
+  arquivosParaDecidir,
 } from "@/lib/dados/campanhas";
 import { comentariosDe, enderecoDaArte } from "@/lib/dados/conteudo";
 import { emArvore, type EntregavelDoPortal } from "@/lib/dominio/campanhas";
@@ -57,11 +60,14 @@ export async function DetalheDoEntregavel({
   // por esta rota, com o cabeçalho dizendo uma campanha e o conteúdo sendo de
   // outra.
   if (!item || !campanha || item.campanhaId !== campanha.id) notFound();
+  // A peça oculta do portal não abre no portal, nem pelo endereço direto.
+  if (item.visivelNoPortal === false) notFound();
 
-  const [versoes, comentarios, irmaos] = await Promise.all([
+  const [versoes, comentarios, irmaos, paraDecidir] = await Promise.all([
     versoesDoEntregavel(item.id),
     comentariosDe(doEntregavel(item.id)),
-    entregaveisDaCampanha(campanha.id),
+    entregaveisDaCampanha(campanha.id).then(visiveisNoPortal),
+    arquivosParaDecidir(item.id, item.versaoAtual),
   ]);
 
   const arquivos = await urlsDosArquivos([
@@ -129,6 +135,10 @@ export async function DetalheDoEntregavel({
       ? { href: arquivo, nome: item.arquivoNome ?? item.nome }
       : null,
     rodadaPendenteId: item.rodadaPendenteId,
+    arquivosParaDecidir: paraDecidir.map((a) => ({
+      ...a,
+      url: enderecoDaArte(a.caminho, arquivos),
+    })),
     decididoPor: item.decididoPor,
     decididoEm: item.decididoEm,
     recebidoEm: item.enviadoEm,
