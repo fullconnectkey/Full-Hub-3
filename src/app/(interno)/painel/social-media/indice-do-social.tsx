@@ -365,6 +365,11 @@ function CartaoDoMes({
         <span className="text-text-muted text-[11px]">
           {format(parseISO(mes.mes), "yyyy")}
         </span>
+        {mes.vertentes && mes.vertentes.length > 0 ? (
+          <span className="text-text-secondary truncate text-[11px] font-medium">
+            · {mes.vertentes.map((v) => v.nome).join(", ")}
+          </span>
+        ) : null}
         <span className="grow" />
         <span className={cn("text-[11px] font-semibold tabular-nums", tom.texto)}>
           {mes.pecas === 0 ? "—" : `${mes.aprovadas}/${mes.pecas}`}

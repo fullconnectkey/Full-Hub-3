@@ -1,3 +1,5 @@
+import { BarraDeVertente } from "@/components/portal/barra-de-vertente";
+import { vertenteEscolhidaNoPortal } from "@/lib/dados/vertentes";
 import { minhasNotificacoes } from "@/lib/dados/notificacoes";
 import { cookies } from "next/headers";
 import Link from "next/link";
@@ -13,6 +15,7 @@ import { exigirAreaDoCliente } from "@/lib/auth/portal-administrativo";
 import {
   identidadeDoPortal,
   minhasContas,
+  pendenciasDasMinhasContas,
   obterMinhasEmpresas,
 } from "@/lib/dados/clientes";
 import { COOKIE_DA_CONTA, contaValida } from "@/lib/dominio/conta-do-portal";
@@ -115,6 +118,11 @@ export default async function LayoutDoMeuPortal({
   // foto ao lado de um controle que lista N empresas diria que ela é de todas.
   const identidade =
     empresas.length === 1 ? await identidadeDoPortal(empresas[0].id) : null;
+  // A BARRA DE VERTENTE (0201): só com UMA conta na tela, que é a regra desde
+  // a 0192; a escolha mora num cookie e vale para todas as abas.
+  const vertente = await vertenteEscolhidaNoPortal(
+    empresas.length === 1 ? empresas[0].id : null,
+  );
   const nomeDaEmpresa = empresas
     .map((empresa) => empresa.nome_empresa)
     .join(", ");
@@ -129,8 +137,21 @@ export default async function LayoutDoMeuPortal({
         fotoDaEmpresa={identidade?.fotoAssinada ?? null}
         empresas={empresas}
         podeTrocarDeConta={contas.length > 1}
+        pendentesNasOutras={
+          contas.length > 1
+            ? Object.entries(await pendenciasDasMinhasContas())
+                .filter(([id]) => id !== escolhida)
+                .reduce((soma, [, n]) => soma + n, 0)
+            : 0
+        }
         aprovacoesPendentes={aprovacoesPendentes}
         avisos={avisos}
+        barraDeVertente={
+          <BarraDeVertente
+            vertentes={vertente.vertentes.map((v) => ({ id: v.id, nome: v.nome }))}
+            escolhida={vertente.escolhida}
+          />
+        }
         ajuda={
           <MenuDeAjuda
             tour={tour}

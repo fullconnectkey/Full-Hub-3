@@ -21956,3 +21956,15 @@ Sem filtro, a biblioteca mostra pastas: Social por mês (data de publicação), 
 
 ## Arrastar post no calendário (0198)
 Pedido da social media: arrastar o post para outro dia muda a data, no painel e no portal do cliente. `remarcar_post` (security definer) aceita equipe ou cliente da conta; componente `components/shared/arrastar-post.tsx` (drag nativo).
+Desde a 0199, quando o cliente remarca, avisa o responsável do post e quem programa o mês (etapa pos_entrega).
+
+## Social por vertente (0200)
+O mês de social é um por conta, mês e vertente (índice único com `coalesce(vertente_id)`). `abrir_mes_de_social` ganhou `p_vertente_id`; a tela de abrir pede a vertente quando a conta tem. Painel: cartão e `?vertente=`; portal junta as vertentes da competência (`social_tasks_do_portal`); biblioteca: pasta "Social · Mês · Vertente". Vale para toda conta.
+
+## Portal por vertente (0201)
+Barra "Vertente" no topo do portal (cookie `fullhub_vertente`, vale para todas as abas; só aparece em conta com vertente). Social: filtra os meses da vertente e, em "Todas", etiqueta a vertente no calendário. `itensDoPortal` (Início, Aprovações, Materiais, Cronograma, Biblioteca) mostra a vertente escolhida + os gerais. Biblioteca usa a barra como recorte padrão.
+
+## Bolinha de pendências por conta (0202)
+Quem tem mais de uma conta vê, na escolha de conta e no "Trocar de conta", um número com o que espera aprovação (rodadas de escopo cliente pendentes) nas contas. `pendencias_das_minhas_contas()` (security definer, recortada por client_users).
+A coluna Equipe da demanda de campanha soma as pessoas das etapas dos trabalhos ligados à campanha (pedido do usuário).
+Briefing: link digitado/colado vira link (`autolink`, `linkOnPaste`), o clique abre em nova aba também editando, e o briefing só em texto (importado) abre com os endereços já como link (`comLinks`/`docDoTexto` em editor-rico).
