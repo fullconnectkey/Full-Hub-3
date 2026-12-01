@@ -1247,6 +1247,8 @@ from (
              'quem_sao'),
     ('0186', 'a decisao e por arquivo', 'tabela',
              'decisoes_por_arquivo')
+    -- SEM LINHA: 0190 - ela so troca as policies de escrita dos fluxos de social.
+    -- SEM LINHA: 0189 - ela remenda o corpo de `gerar_ocorrencia`, que ja existia.
     -- SEM LINHA: 0188 - ela so troca a policy `hr_requests_select`.
     -- SEM LINHA: 0187 - ela remenda `etapas_da_campanha_para_o_cliente` e
     -- `entregavel_visivel_ao_cliente`, que ja existiam.
