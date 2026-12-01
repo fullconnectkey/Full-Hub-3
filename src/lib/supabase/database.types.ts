@@ -2797,6 +2797,10 @@ export interface Database {
            * escrever.
            */
           campanha_pedida: boolean;
+          /** 0194: demanda interna — não vai ao cliente nem aparece no portal. */
+          interna: boolean;
+          /** 0194: veio da ferramenta antiga de gestão (selo no painel). */
+          migrada: boolean;
           campanha_id: string | null;
           arquivada_em: string | null;
           created_at: string;
@@ -2823,6 +2827,10 @@ export interface Database {
           link_entrega?: string | null;
           request_id?: string | null;
           campanha_pedida?: boolean;
+          /** 0194: demanda interna — não vai ao cliente nem aparece no portal. */
+          interna?: boolean;
+          /** 0194: veio da ferramenta antiga de gestão (selo no painel). */
+          migrada?: boolean;
           campanha_id?: string | null;
           criado_por: string;
         };
@@ -2870,6 +2878,10 @@ export interface Database {
            * descobre isso depois de escrever o título.
            */
           campanha_pedida?: boolean;
+          /** 0194: demanda interna — não vai ao cliente nem aparece no portal. */
+          interna?: boolean;
+          /** 0194: veio da ferramenta antiga de gestão (selo no painel). */
+          migrada?: boolean;
           campanha_id?: string | null;
         };
         Relationships: [];
@@ -4372,6 +4384,43 @@ export interface Database {
         };
         Relationships: [];
       };
+      /** 0193: as pastas da conta no Portal do Cliente. */
+      portal_pastas: {
+        Row: {
+          id: string;
+          client_id: string;
+          nome: string;
+          ordem: number;
+          criado_por: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          client_id: string;
+          nome: string;
+          ordem?: number;
+        };
+        Update: {
+          nome?: string;
+          ordem?: number;
+        };
+        Relationships: [];
+      };
+      /** 0193: em qual pasta do portal a demanda está (uma por demanda). */
+      portal_pasta_demandas: {
+        Row: {
+          task_id: string;
+          pasta_id: string;
+        };
+        Insert: {
+          task_id: string;
+          pasta_id: string;
+        };
+        Update: {
+          pasta_id?: string;
+        };
+        Relationships: [];
+      };
       sugestoes: {
         Row: {
           id: string;
@@ -5732,6 +5781,16 @@ export interface Database {
       limpar_posts_do_mes: {
         Args: { p_task_id: string };
         Returns: number;
+      };
+      /** 0192: todas as contas da pessoa, ignorando a escolhida no portal. */
+      minhas_contas: {
+        Args: Record<PropertyKey, never>;
+        Returns: { id: string; nome_empresa: string }[];
+      };
+      /** 0192: a conta escolhida, lida do cabeçalho `x-fullhub-conta`. */
+      conta_escolhida: {
+        Args: Record<PropertyKey, never>;
+        Returns: string | null;
       };
       /** 0191: o mês que já foi ao ar, registrado por fora do portal. É do Atendimento e da gestão. */
       registrar_mes_por_fora: {
