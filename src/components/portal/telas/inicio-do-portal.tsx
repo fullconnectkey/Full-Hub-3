@@ -13,6 +13,7 @@ import { identidadeDoPortal } from "@/lib/dados/clientes";
 import {
   demandasDoPortal,
   pastasDoPortal,
+  trabalhosDasCampanhas,
 } from "@/lib/dados/demandas-do-portal";
 import { PastasDasDemandas } from "@/components/portal/pastas-das-demandas";
 import { IdentidadeDoCliente } from "@/components/portal/identidade-do-cliente";
@@ -77,6 +78,11 @@ export async function InicioDoPortal({
   // AS DEMANDAS ABERTAS DA CONTA (0160). Para a equipe sem conta escolhida a
   // função devolve vazio, e o bloco some.
   const demandas = await demandasDoPortal(clienteId);
+  // A DEMANDA LIGADA A UMA CAMPANHA (0166) MORA DENTRO DELA — pedido do
+  // usuário: ela para de aparecer solta aqui e aparece só na tela da campanha
+  // ("Outros trabalhos desta campanha"). O material dela continua na fila de
+  // aprovações e no "esperando você".
+  const demandasSoltas = demandas.filter((d) => !d.campanhaId);
   // AS PASTAS DA CONTA (0193): o cliente organiza as demandas em pastas.
   // Para o cliente sem `?empresa=`, a conta é a que ele enxerga — uma só desde
   // a 0192 (a escolhida); com mais de uma, as pastas esperam a escolha.
@@ -88,6 +94,8 @@ export async function InicioDoPortal({
           e.length === 1 ? e[0].id : null,
         ));
   const { pastas, pastaDaDemanda } = await pastasDoPortal(contaDasPastas);
+  // O ANDAMENTO DAS CAMPANHAS FEITAS DE TRABALHOS LIGADOS (0195).
+  const trabalhosPorCampanha = await trabalhosDasCampanhas(contaDasPastas);
 
   const [itens, atividade, campanhas, identidade, mesesDeSocial, pedidos] =
     await Promise.all([
@@ -538,7 +546,7 @@ export async function InicioDoPortal({
             dele, e o material de demanda deixa de aparecer uma segunda vez na
             lista de baixo. */}
         <PastasDasDemandas
-          demandas={demandas}
+          demandas={demandasSoltas}
           pastas={pastas}
           pastaDaDemanda={pastaDaDemanda}
           clienteId={contaDasPastas}
@@ -668,6 +676,20 @@ export async function InicioDoPortal({
                         conta.aprovados === conta.total ? "sucesso" : "marca"
                       }
                       rotulo={`${conta.aprovados} de ${conta.total} aprovados`}
+                    />
+                  ) : trabalhosPorCampanha[campanha.id]?.total ? (
+                    // CAMPANHA FEITA DE TRABALHOS LIGADOS (0195).
+                    <BarraDeProgresso
+                      nome="Trabalhos concluídos"
+                      valor={trabalhosPorCampanha[campanha.id].concluidos}
+                      total={trabalhosPorCampanha[campanha.id].total}
+                      tom={
+                        trabalhosPorCampanha[campanha.id].concluidos ===
+                        trabalhosPorCampanha[campanha.id].total
+                          ? "sucesso"
+                          : "marca"
+                      }
+                      rotulo={`${trabalhosPorCampanha[campanha.id].concluidos} de ${trabalhosPorCampanha[campanha.id].total} trabalhos concluídos`}
                     />
                   ) : (
                     // SEM "0 de 0", que parece conta errada. A campanha existe
