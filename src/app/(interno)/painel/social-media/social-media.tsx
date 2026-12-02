@@ -1,11 +1,12 @@
 "use client";
 
+import type { EtapaDoPostExtra } from "@/lib/dados/social-media";
 import { useMemo } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { CalendarCheck, CalendarDays, ChartColumn, List } from "lucide-react";
+import { CalendarCheck, CalendarDays, ChartColumn, List, ListChecks } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -165,6 +166,7 @@ export function SocialMedia({
   caixinhas,
   portaoDoMes,
   portaoDaDemanda = null,
+  etapasExtra = [],
   campanhasDaConta = [],
   aprovacoesDoCliente,
   referencias,
@@ -196,6 +198,8 @@ export function SocialMedia({
   portaoDoMes: PortaoDoMes | null;
   /** O portão do mês escolhido, para enviar tudo sem abrir um post. */
   portaoDaDemanda?: PortaoDoMes | null;
+  /** As etapas do post extra (0212). */
+  etapasExtra?: EtapaDoPostExtra[];
   /** As campanhas abertas da conta do post, para escolher com um clique. */
   campanhasDaConta?: string[];
   /** Rodadas de cliente já aprovadas do post aberto — o `k` do portão. */
@@ -341,6 +345,7 @@ export function SocialMedia({
       etapas={etapas}
       caixinhas={caixinhas}
       portaoDoMes={portaoDoMes}
+      etapasExtra={etapasExtra}
       aprovacoesDoCliente={aprovacoesDoCliente}
       referencias={referencias}
       comentarios={comentarios}
@@ -557,6 +562,16 @@ export function SocialMedia({
               módulo desde que a aba Posts saiu. O que fica é o post AVULSO —
               o story que o cliente pediu hoje —, e ele fica aqui porque é
               aqui que alguém está quando pensa nele. */}
+          {/* A TASK DO MÊS, a um clique (pedido do usuário): as etapas, os
+              prazos e a equipe do social moram nela. */}
+          {demanda ? (
+            <Button variant="outline" asChild>
+              <Link href={`/painel/gestao-tasks/${demanda.taskId}`}>
+                <ListChecks aria-hidden className="size-4" />
+                Ver a task
+              </Link>
+            </Button>
+          ) : null}
           {quemLe.ehGestor ? (
             <NovoPost clientes={clientes} equipe={equipe} />
           ) : null}
