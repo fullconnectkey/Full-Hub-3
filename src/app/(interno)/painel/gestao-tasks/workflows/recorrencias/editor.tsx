@@ -321,7 +321,7 @@ export function EditorDeRecorrencia({
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="rec-cliente">Cliente</Label>
+              <Label htmlFor="rec-cliente">Cliente (opcional)</Label>
               <Select
                 value={clienteId ?? SEM_VALOR}
                 onValueChange={(v) => setClienteId(v === SEM_VALOR ? null : v)}
@@ -331,9 +331,12 @@ export function EditorDeRecorrencia({
                   id="rec-cliente"
                   className="w-full"
                 >
-                  <SelectValue placeholder="Escolha o cliente" />
+                  <SelectValue placeholder="Sem cliente — fica com a agência" />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value={SEM_VALOR}>
+                    Sem cliente — fica com a agência
+                  </SelectItem>
                   {clientes.map((c) => (
                     <SelectItem key={c.id} value={c.id}>
                       {c.nome_empresa}
@@ -716,27 +719,12 @@ export function EditorDeRecorrencia({
                 Uma task por mês, e dentro dela uma etapa por dia que a regra
                 alcança. O título da etapa aceita as mesmas variáveis.
               </p>
-              <label className="flex items-start gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  className="accent-brand mt-0.5 size-4 shrink-0"
-                  checked={modelo.agrupar_contas ?? false}
-                  onChange={(e) =>
-                    setModelo((m) => ({
-                      ...m,
-                      agrupar_contas: e.target.checked,
-                    }))
-                  }
-                />
-                <span>
-                  Juntar as contas numa task só
-                  <span className="text-text-muted block text-xs">
-                    Em vez de uma task por conta, o mês vira uma task com uma
-                    etapa por dia e, dentro de cada dia, um item para cada
-                    conta.
-                  </span>
-                </span>
-              </label>
+              {/* COM MAIS DE UMA CONTA, SEMPRE UMA TASK SÓ (0222): o mês vira
+                  uma task, uma etapa por conta, e os dias dentro de cada conta. */}
+              <p className="text-text-muted text-xs">
+                Com mais de uma conta na regra, o mês vira uma task só: uma
+                etapa por conta e, dentro de cada conta, um item por dia.
+              </p>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label htmlFor="rec-diaria">Título da etapa</Label>
