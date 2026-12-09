@@ -116,18 +116,14 @@ export async function abrirPost(dados: unknown): Promise<Resultado<string>> {
 
     const supabase = await criarClienteServidor();
     // O DONO DO POST É O ATENDIMENTO DA CONTA, fixo (pedido do usuário).
-    const { data: conta } = await supabase
-      .from("clients")
-      .select("responsavel_atendimento_id")
-      .eq("id", entrada.client_id)
-      .limit(1);
-    const atendimento = conta?.[0]?.responsavel_atendimento_id ?? null;
 
-    // O POST EXTRA ENTRA NO SOCIAL DO MÊS — pedido do usuário: "só adicione
-    // ela ao social, como uma edição ao social do mês; o visual seja igual".
-    // Quando a conta já tem o mês da publicação aberto, o extra nasce DENTRO
-    // dele: mesma corrente, mesmo aval, mesmo envio. A task extra continua
-    // sendo aberta, logo abaixo. Sem mês aberto, ele segue avulso como antes.
+    // O POST EXTRA É UMA SUBTAREFA DENTRO DA DEMANDA DO MÊS (0233) — pedido do
+    // usuário. Ele NÃO entra na corrente do mês (`social_task_id` fica vazio):
+    // entrar reabria as fases do mês e deixava tarefas atrasadas, porque cada
+    // fase passava a esperar a peça nova. Quando a conta tem o mês da
+    // publicação aberto, as etapas do extra nascem como um grupo dentro da
+    // demanda daquele mês, com datas a definir; o aval e o envio são só dele.
+    // Sem mês aberto, elas viram uma task avulsa, como antes.
     let mesDoExtra: string | null = null;
     if (entrada.data_publicacao) {
       const { data: meses } = await supabase
@@ -146,7 +142,6 @@ export async function abrirPost(dados: unknown): Promise<Resultado<string>> {
     const { data, error } = await supabase
       .from("posts")
       .insert({
-        social_task_id: mesDoExtra,
         client_id: entrada.client_id,
         tema: entrada.tema,
         data_publicacao: entrada.data_publicacao,
@@ -154,7 +149,10 @@ export async function abrirPost(dados: unknown): Promise<Resultado<string>> {
         plataformas: entrada.plataformas,
         formato: entrada.formato || null,
         midia: entrada.midia,
-        responsavel_id: atendimento,
+        // EM BRANCO, e não com o atendimento da conta — pedido do usuário: "sem
+        // marcar ninguém o hub já está preenchendo sozinho; quero que deixe em
+        // branco e permita que eu marque depois".
+        responsavel_id: null,
         criado_por: sessao.usuarioId,
       })
       .select("id")
@@ -166,10 +164,69 @@ export async function abrirPost(dados: unknown): Promise<Resultado<string>> {
         "O banco recusou. Abrir post é do desenvolvedor ou do sócio.",
       );
 
-    // AS ETAPAS DO POST EXTRA viram uma demanda: nasce rascunho, ganha as
-    // etapas e então é publicada, que é quando o banco cobra o mínimo.
     const etapas = entrada.etapas.filter((e) => e.titulo);
-    if (etapas.length > 0 && etapas.some((e) => e.responsavel_id || e.prazo)) {
+
+    // DENTRO DO MÊS: um grupo "Post extra · tema" com as etapas embaixo.
+    if (etapas.length > 0 && mesDoExtra) {
+      const { data: ultima } = await supabase
+        .from("subtasks")
+        .select("ordem")
+        .eq("task_id", mesDoExtra)
+        .is("parent_id", null)
+        .order("ordem", { ascending: false })
+        .limit(1);
+      const { data: grupo, error: erroDoGrupo } = await supabase
+        .from("subtasks")
+        .insert({
+          task_id: mesDoExtra,
+          titulo: `Post extra · ${entrada.tema}`,
+          ordem: (ultima?.[0]?.ordem ?? 0) + 1,
+        })
+        .select("id");
+      if (erroDoGrupo || !grupo || grupo.length === 0) {
+        revalidar();
+        return falha(
+          `O post foi aberto, mas as etapas dele não entraram no mês: ${erroDoGrupo?.message ?? "o banco recusou"}`,
+        );
+      }
+      const { data: filhas, error: erroDasFilhas } = await supabase
+        .from("subtasks")
+        .insert(
+          etapas.map((e, i) => ({
+            task_id: mesDoExtra,
+            parent_id: grupo[0].id,
+            titulo: e.titulo,
+            responsavel_id: e.responsavel_id,
+            prazo: e.prazo,
+            ordem: i + 1,
+          })),
+        )
+        .select("id");
+      await supabase
+        .from("posts")
+        .update({ task_extra_id: mesDoExtra, etapa_extra_id: grupo[0].id })
+        .eq("id", data.id)
+        .select("id");
+      revalidatePath("/painel/minhas-tasks");
+      revalidatePath("/painel/gestao-tasks");
+      revalidar();
+      if (erroDasFilhas || !filhas || filhas.length === 0) {
+        return falha(
+          `O post foi aberto e entrou no mês, mas as etapas dele não foram criadas: ${erroDasFilhas?.message ?? "o banco recusou"}`,
+        );
+      }
+      return sucesso(
+        "Post aberto. Ele entrou como uma subtarefa no social do mês, com as datas a definir.",
+        data.id,
+      );
+    }
+
+    // SEM MÊS ABERTO: as etapas viram uma demanda avulsa — nasce rascunho,
+    // ganha as etapas e então é publicada, que é quando o banco cobra o mínimo.
+    // A TASK DO POST EXTRA NASCE SEMPRE que há etapas, mesmo sem ninguém
+    // marcado e sem prazo: antes, deixar tudo em branco fazia o post nascer
+    // sem a task individual dele.
+    if (etapas.length > 0) {
       const { data: demanda, error: erroDemanda } = await supabase
         .from("tasks")
         .insert({
@@ -220,12 +277,7 @@ export async function abrirPost(dados: unknown): Promise<Resultado<string>> {
     }
 
     revalidar();
-    return sucesso(
-      atendimento
-        ? "Post aberto. O atendimento da conta foi avisado."
-        : "Post aberto. A conta não tem atendimento definido na ficha.",
-      data.id,
-    );
+    return sucesso("Post aberto. Marque as pessoas quando quiser.", data.id);
   });
 }
 
@@ -842,8 +894,38 @@ export async function marcarPostNaEtapa(
       );
     }
 
+    // TERMINOU O LAYOUT DESTE POST (a última fase de produção antes do envio):
+    // o aval interno é pedido sozinho — pedido do usuário.
+    let avisoDoAval = "";
+    if (concluido) {
+      const { data: estaEtapa } = await supabase
+        .from("subtasks")
+        .select("task_id, ordem, social_papel")
+        .eq("id", etapaId)
+        .limit(1);
+      const etapa = estaEtapa?.[0];
+      if (etapa?.social_papel === "producao") {
+        const { data: seguinte } = await supabase
+          .from("subtasks")
+          .select("social_papel")
+          .eq("task_id", etapa.task_id)
+          .not("social_papel", "is", null)
+          .gt("ordem", etapa.ordem)
+          .order("ordem")
+          .limit(1);
+        if (seguinte?.[0]?.social_papel === "entrega") {
+          const aval = await pedirAvalInterno(postId);
+          avisoDoAval = aval.ok
+            ? " O aval interno foi pedido."
+            : ` O aval interno não foi pedido sozinho: ${aval.error}`;
+        }
+      }
+    }
+
     revalidar();
-    return sucesso(concluido ? "Post marcado nesta etapa." : "Marca desfeita.");
+    return sucesso(
+      concluido ? `Post marcado nesta etapa.${avisoDoAval}` : "Marca desfeita.",
+    );
   });
 }
 

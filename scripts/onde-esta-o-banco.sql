@@ -1235,6 +1235,8 @@ from (
              'abrir_ajuste_do_entregavel'),
     ('0176', 'o ponto no video do post', 'coluna',
              'comments.marca_tempo'),
+    ('0233', 'o post extra e subtarefa do mes', 'coluna',
+             'posts.etapa_extra_id'),
     ('0177', 'hoje e o dia da agencia', 'funcao',
              'hoje_na_agencia'),
     ('0178', 'os avais que esperam por mim', 'funcao',
@@ -1313,6 +1315,7 @@ from (
     -- SEM LINHA: 0224 - so troca o corpo de resolver_variaveis().
     -- SEM LINHA: 0225 - so troca o corpo de abre_social().
     -- SEM LINHA: 0226 - troca corpos de abre_social() e das duas funcoes de decisao.
+    -- SEM LINHA: 0232 - so troca o corpo de envio_e_do_atendimento().
     -- SEM LINHA: 0231 - so troca o corpo de pecas_programadas().
     -- SEM LINHA: 0230 - so troca o corpo de pode_aprovar_post().
     -- SEM LINHA: 0229 - ela so remenda o corpo de enviar_mes_ao_cliente().
