@@ -275,12 +275,13 @@ export async function postsDoMesDaAgencia(
         .eq("vertente_id", filtros.vertenteId)
         .eq("social_do_mes", `${mes}-01`),
     );
-    consulta = consulta.in(
-      "social_task_id",
-      meses.length
-        ? meses.map((m) => m.id)
-        : ["00000000-0000-0000-0000-000000000000"],
-    );
+    // O POST EXTRA NÃO TEM MÊS (`social_task_id` nulo) e aparece em todas as
+    // vertentes: sem a opção "Todas", sumiria da conta com vertente.
+    consulta = meses.length
+      ? consulta.or(
+          `social_task_id.is.null,social_task_id.in.(${meses.map((m) => m.id).join(",")})`,
+        )
+      : consulta.is("social_task_id", null);
   }
 
   const data = ouFalha("os posts do social", await consulta);
@@ -628,6 +629,8 @@ export async function postsSemData(
   clienteId?: string,
   /** "AAAA-MM": só os sem data DESTE mês (e os avulsos, que não têm mês). */
   mes?: string,
+  /** Só os sem data do mês DESTA vertente: as vertentes não se misturam. */
+  vertenteId?: string,
 ): Promise<PostDaAgencia[]> {
   const supabase = await criarClienteServidor();
 
@@ -649,7 +652,8 @@ export async function postsSemData(
         .from("tasks")
         .select("id")
         .eq("client_id", clienteId)
-        .eq("social_do_mes", `${mes}-01`),
+        .eq("social_do_mes", `${mes}-01`)
+        .or(vertenteId ? `vertente_id.eq.${vertenteId}` : "id.not.is.null"),
     );
     const ids = meses.map((t) => t.id);
     consulta = ids.length
