@@ -718,3 +718,18 @@ responsável; conta sem Atendimento cadastrado aparece para a gestão.
   `concluida_em` decrescente.
 - `listarTasks`: a demanda ligada a campanha só sai do board/lista/calendário
   quando a campanha está `finalizada` (antes saía sempre, 0166).
+
+### Resposta às sugestões como "Full Hub" (0242) e a etapa vale no intervalo (0243) — 11/12/2026
+- 0242: `sugestoes.resposta/respondida_em/respondida_por`; a gestão responde e
+  a tela assina "Full Hub" (quem escreveu não vai para a tela). Quem sugeriu
+  vê as próprias sugestões com a resposta e recebe notificação.
+- 0243 + `situacaoDoPrazo(…, inicio)`: a etapa com início ≤ hoje e prazo
+  adiante é "hoje" em todos os dias do intervalo (Início e Minhas Tasks), e
+  board/lista de Minhas Tasks mostram "início → prazo".
+
+### Post "Aguardando material" não trava o mês (0244, 11/12/2026)
+`posts.aguardando_material`: botão no painel do post, para qualquer pessoa da
+equipe. O post marcado sai de `progresso_da_etapa`, então as fases de produção
+fecham sem ele (o trigger `posts_aguardando_fecha_as_fases` fecha na hora a
+que só esperava por ele) e o envio do mês leva o resto. Desmarcar devolve o
+post à conta; a fase já concluída não reabre sozinha nesse instante.

@@ -3647,6 +3647,9 @@ export interface Database {
           task_extra_id: string | null;
           // O grupo de etapas do extra dentro da demanda do mês (0233).
           etapa_extra_id: string | null;
+          /** Esperando material (0244): sai da conta das fases do mês. */
+          aguardando_material: boolean;
+          aguardando_material_desde: string | null;
           id: string;
           client_id: string;
           /**
@@ -3730,6 +3733,8 @@ export interface Database {
           copy?: string | null;
           task_extra_id?: string | null;
           etapa_extra_id?: string | null;
+          aguardando_material?: boolean;
+          aguardando_material_desde?: string | null;
           /** 0206: anda junto com a etapa anterior. */
           junto_da_anterior?: boolean;
           id?: string;
@@ -3757,6 +3762,8 @@ export interface Database {
           copy?: string | null;
           task_extra_id?: string | null;
           etapa_extra_id?: string | null;
+          aguardando_material?: boolean;
+          aguardando_material_desde?: string | null;
           /** 0206: anda junto com a etapa anterior. */
           junto_da_anterior?: boolean;
           tema?: string;
@@ -4516,6 +4523,10 @@ export interface Database {
           texto: string;
           vista_em: string | null;
           vista_por: string | null;
+          /** A resposta (0242), que a tela assina como "Full Hub". */
+          resposta: string | null;
+          respondida_em: string | null;
+          respondida_por: string | null;
           created_at: string;
         };
         Insert: {
@@ -4523,10 +4534,14 @@ export interface Database {
           autor_id: string;
           texto: string;
         };
-        // Só a marca de vista muda — o texto e o autor são travados por gatilho.
+        // Só a marca de vista e a resposta mudam — o texto e o autor são
+        // travados por gatilho.
         Update: {
           vista_em?: string | null;
           vista_por?: string | null;
+          resposta?: string | null;
+          respondida_em?: string | null;
+          respondida_por?: string | null;
         };
         Relationships: [];
       };
