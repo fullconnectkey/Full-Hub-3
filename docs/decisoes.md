@@ -739,3 +739,25 @@ post à conta; a fase já concluída não reabre sozinha nesse instante.
 amanhã"; mais dias, "de hoje até quarta" (dia da semana nos próximos seis
 dias, data depois disso). Início já passado vale como hoje. Vale na demanda,
 no board/lista da Gestão (etapa do próximo prazo), em Minhas Tasks e no Meu dia.
+
+### HTML nos envios (0245) e "Programado" no post extra — 14/12/2026
+- 0245: `text/html` entra nos tipos aceitos de `task-arquivos`,
+  `campanhas-arquivos` e `posts-artes` (a tela já aceitava pela família
+  `outro`; quem recusava era o bucket).
+- Painel do Social: o selo "Programado" do post extra vem de
+  `pecas_programadas()`, porque ele não tem caixinha do mês.
+
+### Foto da conta no portal sem zoom (14/12/2026)
+`FotoNoCirculo` deixou de medir a margem e ampliar: a imagem quadrada preenche
+o círculo como foi enviada; a larga ou alta aparece inteira.
+- **0246** — Desempenho: as policies restritivas de rascunho alheio deixam de chamar `rascunho_alheio()` por linha; a lista sai uma vez por consulta (`rascunhos_alheios()`, `etapas_de_rascunho_alheio()`). A escrita de `subtask_responsaveis` vira insert/update/delete (antes `for all` pesava na leitura). Leitura de responsáveis: 130 ms → 9 ms.
+
+### Cronograma do portal diz de qual campanha é a entrega (14/12/2026)
+O chip do calendário mostra, abaixo do nome da peça, a campanha (ou o pedido)
+a que ela pertence. O post do social segue só com o tema.
+- **0247** — Post "Aguardando material" não recebe pedido de aval interno (gatilho em `approval_rounds`); marcar o post tira da fila o pedido interno pendente.
+
+### O KV vira a capa da campanha (14/12/2026)
+`gravarArquivosDaPeca` (envio pela campanha e pela entrega da demanda): imagem
+subida numa peça cujo nome, tipo ou peça de cima diz "KV"/"Key Visual" passa a
+ser `campaigns.capa_url`. Falha aqui não derruba o envio.
